@@ -36,11 +36,6 @@
 
 DisplayServer* DisplayServerOffscreen::create_func(const String &p_rendering_driver, DisplayServerEnums::WindowMode p_mode, DisplayServerEnums::VSyncMode p_vsync_mode, uint32_t p_flags, const Point2i *p_position, const Size2i &p_resolution, int p_screen, DisplayServerEnums::Context p_context, int64_t p_parent_window, Error &r_error) {
     auto *ds = memnew(DisplayServerOffscreen(p_resolution, r_error));
-    if (r_error!=OK) {
-        ERR_PRINT("Can't create DisplayServerOffscreen");
-        memdelete(ds);
-        return nullptr;
-    }
 
     r_error = ds->egl_manager_offscreen.initialize();
     if (r_error != OK) {
@@ -49,7 +44,14 @@ DisplayServer* DisplayServerOffscreen::create_func(const String &p_rendering_dri
         return nullptr;
     }
 
-    ds->gl_window_make_current();
+    r_error = ds->egl_manager_offscreen.make_current();
+    
+    if (r_error != OK) {
+        ERR_PRINT("Can't egl make current");
+        memdelete(ds);
+        return nullptr;
+    }
+
     RasterizerGLES3::make_current(false);
 
     r_error = OK;
