@@ -69,6 +69,9 @@
 #endif
 #if defined(GLES3_ENABLED)
 #include "drivers/gles3/rasterizer_gles3.h"
+#if defined(EGL_ENABLED)
+#include "platform/linuxbsd/offscreen/display_server_offscreen.h"
+#endif
 #endif
 
 #include <dlfcn.h>
@@ -1330,6 +1333,12 @@ OS_LinuxBSD::OS_LinuxBSD() {
 
 #ifdef WAYLAND_ENABLED
 	DisplayServerWayland::register_wayland_driver();
+#endif
+
+#ifdef EGL_ENABLED
+#ifdef GLES3_ENABLED
+	DisplayServerOffscreen::register_offscreen_driver();
+#endif
 #endif
 
 #ifdef FONTCONFIG_ENABLED
