@@ -70,7 +70,7 @@
 #if defined(GLES3_ENABLED)
 #include "drivers/gles3/rasterizer_gles3.h"
 #if defined(EGL_ENABLED)
-#include "platform/linuxbsd/offscreen/display_server_offscreen.h"
+#include "offscreen/display_server_offscreen.h"
 #endif
 #endif
 
