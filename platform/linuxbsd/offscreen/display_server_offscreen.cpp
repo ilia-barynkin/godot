@@ -77,7 +77,9 @@ void DisplayServerOffscreen::register_offscreen_driver() {
 
 DisplayServerOffscreen::DisplayServerOffscreen(const Size2i &p_resolution, Error &r_error) :
     resolution(p_resolution),
-    egl_manager_offscreen(resolution) {}
+    egl_manager_offscreen(resolution) {
+        size = resolution;
+    }
 
 String DisplayServerOffscreen::get_name() const {
     return "egl_offscreen";
