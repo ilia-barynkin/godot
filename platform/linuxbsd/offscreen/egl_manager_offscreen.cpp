@@ -132,5 +132,6 @@ void EGLManagerOffscreen::release_current() {
 
 Ref<Image> EGLManagerOffscreen::read_frame() const {
     glReadPixels(0, 0, pbuf_w, pbuf_h, GL_RGBA, GL_UNSIGNED_BYTE, frame->ptrw());
+    frame->flip_y();
     return frame;
 }
