@@ -29,3 +29,105 @@
 /**************************************************************************/
 
 #include "egl_manager_offscreen.h"
+#include <platform_gl.h>
+
+EGLManagerOffscreen::EGLManagerOffscreen(const Size2i &p_size) : 
+    pbuf_w(p_size.x),
+    pbuf_h(p_size.y),
+    frame(memnew(Image(pbuf_w, pbuf_h, false, Image::FORMAT_RGBA8))) {
+};
+
+EGLManagerOffscreen::~EGLManagerOffscreen() {
+    if (!eglTerminate(egl_display)) {
+        ERR_PRINT(egl_err().data());
+    }
+};
+
+Error EGLManagerOffscreen::initialize() {
+    if (gladLoaderLoadEGL(EGL_NO_DISPLAY)) {
+        ERR_PRINT("gladLoaderLoadEGL first call error");
+    }
+    egl_display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+
+    if (egl_display == EGL_NO_DISPLAY) {
+        ERR_PRINT(egl_err().data());
+        return FAILED;
+    }
+
+    const EGLint cfg_attr[] = {
+		EGL_SURFACE_TYPE, EGL_PBUFFER_BIT,
+		EGL_BLUE_SIZE, 8,
+		EGL_GREEN_SIZE, 8,
+		EGL_RED_SIZE, 8,
+		EGL_DEPTH_SIZE, 8,
+		EGL_RENDERABLE_TYPE,
+		EGL_OPENGL_ES3_BIT,
+		EGL_NONE,
+	};
+
+    const EGLint pbuffer_attr[] = {
+        EGL_WIDTH, pbuf_w,
+        EGL_HEIGHT, pbuf_h,
+        EGL_NONE
+    };
+
+    if (!eglInitialize(egl_display, &egl_ver_major, &egl_ver_minor)) {
+        ERR_PRINT(egl_err().data());
+    };
+
+    if (!gladLoaderLoadEGL(egl_display)) {
+        ERR_PRINT("gladLoaderLoadEGL 2nd call error");
+    }
+
+    EGLint num_cfgs;
+    EGLConfig egl_cfg;
+    if (!eglChooseConfig(egl_display, cfg_attr, &egl_cfg, 1, &num_cfgs)) {
+        ERR_PRINT(egl_err().data());
+        return FAILED;
+    } else if (num_cfgs == 0) {
+        ERR_PRINT("num configs = 0");
+        return FAILED;
+    }
+
+    egl_surface = eglCreatePbufferSurface(egl_display, egl_cfg, pbuffer_attr);
+    if (egl_surface == EGL_NO_SURFACE) {
+        ERR_PRINT(egl_err().data());
+        return FAILED;
+    }
+
+    if (!eglBindAPI(EGL_OPENGL_ES_API)) {
+        ERR_PRINT(egl_err().data());
+        return FAILED;
+    }
+
+    const EGLint context_attrs[] = { EGL_CONTEXT_MAJOR_VERSION, 3, EGL_NONE };
+
+    egl_context = eglCreateContext(egl_display, egl_cfg, EGL_NO_CONTEXT, context_attrs);
+
+    if (egl_context == EGL_NO_CONTEXT) {
+        ERR_PRINT(egl_err().data());
+        return FAILED;
+    }
+
+    return Error::OK;
+}
+
+Error EGLManagerOffscreen::make_current() {
+    if (!eglMakeCurrent(egl_display, egl_surface, egl_surface, egl_context)) {
+        ERR_PRINT(egl_err().data());
+        return FAILED;   
+    }
+
+    return Error::OK;
+}
+
+void EGLManagerOffscreen::release_current() {
+    if (!eglMakeCurrent(egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT)) {
+        ERR_PRINT(egl_err().data());
+    }
+}
+
+Ref<Image> EGLManagerOffscreen::read_frame() const {
+    glReadPixels(0, 0, pbuf_w, pbuf_h, GL_RGBA, GL_UNSIGNED_BYTE, frame->ptrw());
+    return frame;
+}

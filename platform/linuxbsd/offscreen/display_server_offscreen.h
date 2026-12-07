@@ -41,7 +41,8 @@
 class DisplayServerOffscreen : public DisplayServerHeadless {
 	GDSOFTCLASS(DisplayServerOffscreen, DisplayServerHeadless);
 
-	EGLManagerOffscreen egl_manager;
+	Size2i resolution;
+	EGLManagerOffscreen egl_manager_offscreen;
 	Mutex frame_mutex;
 	Ref<Image> last_frame;
 
@@ -52,7 +53,7 @@ public:
 	static void register_offscreen_driver();
 
 	DisplayServerOffscreen(const Size2i &p_resolution, Error &r_error);
-	~DisplayServerOffscreen() override;
+	~DisplayServerOffscreen() = default;
 
 	String get_name() const override;
 	bool has_feature(DisplayServerEnums::Feature p_feature) const override;
@@ -69,7 +70,7 @@ public:
 	bool window_can_draw(DisplayServerEnums::WindowID p_window = DisplayServerEnums::MAIN_WINDOW_ID) const override;
 	bool can_any_window_draw() const override;
 
-	void gl_window_make_current(DisplayServerEnums::WindowID p_window_id) override;
+	void gl_window_make_current(DisplayServerEnums::WindowID p_window_id = DisplayServerEnums::MAIN_WINDOW_ID) override;
 	void release_rendering_thread() override;
 
 	// Publish the completed frame from the render thread.
