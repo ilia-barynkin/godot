@@ -44,8 +44,9 @@ EGLManagerOffscreen::~EGLManagerOffscreen() {
 };
 
 Error EGLManagerOffscreen::initialize() {
-    if (gladLoaderLoadEGL(EGL_NO_DISPLAY)) {
+    if (!gladLoaderLoadEGL(EGL_NO_DISPLAY)) {
         ERR_PRINT("gladLoaderLoadEGL first call error");
+        return ERR_UNAVAILABLE;
     }
     egl_display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
 
@@ -73,10 +74,12 @@ Error EGLManagerOffscreen::initialize() {
 
     if (!eglInitialize(egl_display, &egl_ver_major, &egl_ver_minor)) {
         ERR_PRINT(egl_err().data());
+        return ERR_UNAVAILABLE;
     };
 
     if (!gladLoaderLoadEGL(egl_display)) {
         ERR_PRINT("gladLoaderLoadEGL 2nd call error");
+        return ERR_UNAVAILABLE;
     }
 
     EGLint num_cfgs;
