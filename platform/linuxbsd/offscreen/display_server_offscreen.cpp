@@ -64,8 +64,9 @@ Vector<String> DisplayServerOffscreen::get_rendering_drivers_func() {
 
     #ifdef GLES3_ENABLED
         drivers.push_back("opengl3_es");
-    #endif
+    #else
         ERR_PRINT("GLES3 disabled");
+    #endif
 
     return drivers;
 }
