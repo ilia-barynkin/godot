@@ -33,8 +33,16 @@
 #include <platform_gl.h>
 constexpr EGLenum platform_gbm = 0x31D7;
 
+#ifndef DBK_GBM_LIBRARY_NAME
+#define DBK_GBM_LIBRARY_NAME "libgbm.so"
+#endif
+
+#ifndef DBK_GBM_DRM_DEVICE_PATH
+#define DBK_GBM_DRM_DEVICE_PATH "/dev/dri/card1"
+#endif
+
 EGLManagerOffscreen::EGLManagerOffscreen(const Size2i &p_size) : 
-    gctx("/usr/lib/libgbm.so", "/dev/dri/card1"),
+    gctx(DBK_GBM_LIBRARY_NAME, DBK_GBM_DRM_DEVICE_PATH),
     pbuf_w(p_size.x),
     pbuf_h(p_size.y),
     frame(memnew(Image(pbuf_w, pbuf_h, false, Image::FORMAT_RGBA8))) {
