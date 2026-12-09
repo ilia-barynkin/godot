@@ -28,10 +28,13 @@
 /* SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                 */
 /**************************************************************************/
 
+#include "glad/egl.h"
 #include "egl_manager_offscreen.h"
 #include <platform_gl.h>
+constexpr EGLenum platform_gbm = 0x31D7;
 
 EGLManagerOffscreen::EGLManagerOffscreen(const Size2i &p_size) : 
+    gctx("/usr/lib/libgbm.so", "/dev/dri/card1"),
     pbuf_w(p_size.x),
     pbuf_h(p_size.y),
     frame(memnew(Image(pbuf_w, pbuf_h, false, Image::FORMAT_RGBA8))) {
@@ -48,7 +51,13 @@ Error EGLManagerOffscreen::initialize() {
         ERR_PRINT("gladLoaderLoadEGL first call error");
         return ERR_UNAVAILABLE;
     }
-    egl_display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+
+    if (gctx.is_ok)
+        egl_display = eglGetPlatformDisplayEXT(platform_gbm, gctx.gbm_dev, nullptr); //- ошибка тут
+    else {
+        ERR_PRINT("gbm init failed");
+        egl_display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+    }
 
     if (egl_display == EGL_NO_DISPLAY) {
         ERR_PRINT(egl_err().data());

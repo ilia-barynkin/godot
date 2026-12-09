@@ -36,11 +36,13 @@
 #if defined(EGL_ENABLED) && defined(GLES3_ENABLED)
 
 #include "core/io/image.h"
-
 #include <platform_egl.h>
+#include "gbm_ctx.h"
+
 
 // Owns one OpenGL ES 3 context and its pbuffer for the lifetime of the server.
 class EGLManagerOffscreen {
+	gbm_ctx gctx;
 	EGLDisplay egl_display = EGL_NO_DISPLAY;
 	EGLContext egl_context = EGL_NO_CONTEXT;
 	EGLSurface egl_surface = EGL_NO_SURFACE;
