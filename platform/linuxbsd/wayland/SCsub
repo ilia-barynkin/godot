@@ -14,14 +14,14 @@ if env["use_sowrap"]:
     WAYLAND_BUILDERS_SOWRAP = {
         "WAYLAND_API_HEADER": Builder(
             action=env.Run(
-                r"wayland-scanner -c client-header < ${SOURCE} | "
+                r'"${wayland_scanner}" -c client-header < ${SOURCE} | '
                 r"sed 's:wayland-client-core\.h:../dynwrappers/wayland-client-core-so_wrap\.h:' > ${TARGET}",
             ),
             single_source=True,
         ),
         "WAYLAND_API_CODE": Builder(
             action=env.Run(
-                r"wayland-scanner -c private-code < ${SOURCE} | "
+                r'"${wayland_scanner}" -c private-code < ${SOURCE} | '
                 r"sed 's:wayland-util\.h:../dynwrappers/wayland-client-core-so_wrap\.h:' > ${TARGET}",
             ),
             single_source=True,
@@ -31,11 +31,11 @@ if env["use_sowrap"]:
 else:
     WAYLAND_BUILDERS = {
         "WAYLAND_API_HEADER": Builder(
-            action=env.Run(r"wayland-scanner -c client-header < ${SOURCE} > ${TARGET}"),
+            action=env.Run(r'"${wayland_scanner}" -c client-header < ${SOURCE} > ${TARGET}'),
             single_source=True,
         ),
         "WAYLAND_API_CODE": Builder(
-            action=env.Run(r"wayland-scanner -c private-code < ${SOURCE} > ${TARGET}"),
+            action=env.Run(r'"${wayland_scanner}" -c private-code < ${SOURCE} > ${TARGET}'),
             single_source=True,
         ),
     }
@@ -45,6 +45,7 @@ else:
 def generate_from_xml(name, path):
     header = env.WAYLAND_API_HEADER(File(f"protocol/{name}.gen.h"), path)
     source = env.WAYLAND_API_CODE(File(f"protocol/{name}.gen.c"), path)
+    env.Depends([header, source], File(env["wayland_scanner"]))
     env.NoCache(header, source)
 
     return source

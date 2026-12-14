@@ -125,7 +125,6 @@ g_module_xatlas_unwrap_enabled="no"
 #g_module_webrtc_enabled="no"
 #g_module_websocket_enabled="no"
 #g_module_zip_enabled="no"
-scons -c
 
 scons \
     "CXX=$CXX" \

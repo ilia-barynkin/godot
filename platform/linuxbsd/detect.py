@@ -62,8 +62,9 @@ def get_opts():
         BoolVariable("speechd", "Use Speech Dispatcher for Text-to-Speech support", True),
         BoolVariable("fontconfig", "Use fontconfig for system fonts support", True),
         BoolVariable("udev", "Use udev for gamepad connection callbacks", True),
-        BoolVariable("x11", "Enable X11 display", True),
+        BoolVariable("x11", "Enable X11 display", False),
         BoolVariable("wayland", "Enable Wayland display", True),
+        ("wayland_scanner", "Host wayland-scanner executable", "wayland-scanner"),
         BoolVariable("libdecor", "Enable libdecor support", True),
         BoolVariable("touch", "Enable touch events", True),
         BoolVariable("execinfo", "Use libexecinfo on systems where glibc is not available", False),
@@ -249,9 +250,15 @@ def configure(env: "SConsEnvironment"):
         env.Append(CPPDEFINES=["SOWRAP_ENABLED"])
 
     if env["wayland"]:
-        if not env.WhereIs("wayland-scanner"):
-            print_warning("wayland-scanner not found. Disabling Wayland support.")
+        scanner = env.WhereIs(env["wayland_scanner"])
+        if scanner:
+            env["wayland_scanner"] = scanner
+        elif env["x11"]:
+            print_warning(f"{env['wayland_scanner']} not found. Disabling Wayland support.")
             env["wayland"] = False
+        else:
+            print_error(f"Wayland requires a host wayland-scanner executable. Could not find {env['wayland_scanner']}.")
+            sys.exit(255)
 
     if env["touch"]:
         env.Append(CPPDEFINES=["TOUCH_ENABLED"])
