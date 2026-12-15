@@ -46,20 +46,11 @@
 
 #define GLAD_EGL_VERSION_1_5 true
 
-#ifdef EGL_EXT_platform_base
-#define GLAD_EGL_EXT_platform_base 1
-#endif
-
 #define KHRONOS_STATIC 1
 extern "C" EGLAPI void EGLAPIENTRY eglSetBlobCacheFuncsANDROID(EGLDisplay dpy, EGLSetBlobFuncANDROID set, EGLGetBlobFuncANDROID get);
-extern "C" EGLAPI EGLDisplay EGLAPIENTRY eglGetPlatformDisplayEXT(EGLenum platform, void *native_display, const EGLint *attrib_list);
 #undef KHRONOS_STATIC
 
 #endif // defined(EGL_STATIC)
-
-#ifndef EGL_EXT_platform_base
-#define GLAD_EGL_EXT_platform_base 0
-#endif
 
 #ifdef WINDOWS_ENABLED
 // Unofficial ANGLE extension: EGL_ANGLE_surface_orientation
@@ -70,6 +61,26 @@ extern "C" EGLAPI EGLDisplay EGLAPIENTRY eglGetPlatformDisplayEXT(EGLenum platfo
 #define EGL_SURFACE_ORIENTATION_INVERT_Y_ANGLE 0x0002
 #endif
 #endif
+
+EGLDisplay EGLManager::_get_egl_display(void *p_native_display) const {
+#ifndef EGL_STATIC
+	if (!GLAD_EGL_VERSION_1_5) {
+#ifdef EGL_EXT_platform_base
+		if (has_platform_base_ext) {
+			// The EXT entry point takes EGLint attributes instead of EGLAttrib.
+			Vector<EGLint> attribs;
+			for (const EGLAttrib &attrib : _get_platform_display_attributes()) {
+				attribs.push_back((EGLint)attrib);
+			}
+			return eglGetPlatformDisplayEXT(_get_platform_extension_enum(), p_native_display, attribs.ptr());
+		}
+#endif
+		return eglGetDisplay(static_cast<EGLNativeDisplayType>(p_native_display));
+	}
+#endif
+	Vector<EGLAttrib> attribs = _get_platform_display_attributes();
+	return eglGetPlatformDisplay(_get_platform_extension_enum(), p_native_display, attribs.ptr());
+}
 
 // Creates and caches a GLDisplay. Returns -1 on error.
 int EGLManager::_get_gldisplay_id(void *p_display) {
@@ -84,26 +95,7 @@ int EGLManager::_get_gldisplay_id(void *p_display) {
 	// EGLDisplay and EGLContext.
 	GLDisplay new_gldisplay;
 	new_gldisplay.display = p_display;
-
-	if (GLAD_EGL_VERSION_1_5) {
-		Vector<EGLAttrib> attribs = _get_platform_display_attributes();
-		new_gldisplay.egl_display = eglGetPlatformDisplay(_get_platform_extension_enum(), new_gldisplay.display, (attribs.size() > 0) ? attribs.ptr() : nullptr);
-	} else if (GLAD_EGL_EXT_platform_base) {
-#ifdef EGL_EXT_platform_base
-		// eglGetPlatformDisplayEXT wants its attributes as EGLint, so we'll truncate
-		// what we already have. It's a bit naughty but I'm really not sure what else
-		// we could do here.
-		Vector<EGLint> attribs;
-		for (const EGLAttrib &attrib : _get_platform_display_attributes()) {
-			attribs.push_back((EGLint)attrib);
-		}
-
-		new_gldisplay.egl_display = eglGetPlatformDisplayEXT(_get_platform_extension_enum(), new_gldisplay.display, (attribs.size() > 0) ? attribs.ptr() : nullptr);
-#endif // EGL_EXT_platform_base
-	} else {
-		NativeDisplayType *native_display_type = (NativeDisplayType *)new_gldisplay.display;
-		new_gldisplay.egl_display = eglGetDisplay(*native_display_type);
-	}
+	new_gldisplay.egl_display = _get_egl_display(p_display);
 
 	ERR_FAIL_COND_V(eglGetError() != EGL_SUCCESS, -1);
 
@@ -307,6 +299,15 @@ Error EGLManager::window_create(DisplayServerEnums::WindowID p_window_id, void *
 
 	if (GLAD_EGL_VERSION_1_5) {
 		glwindow.egl_surface = eglCreatePlatformWindowSurface(gldisplay.egl_display, gldisplay.egl_config, p_native_window, egl_attribs.ptr());
+#if defined(EGL_EXT_platform_base) && !defined(EGL_STATIC)
+	} else if (has_platform_base_ext) {
+		glwindow.egl_surface = eglCreatePlatformWindowSurfaceEXT(gldisplay.egl_display, gldisplay.egl_config, p_native_window, nullptr);
+#endif
+#ifdef WAYLAND_ENABLED
+	} else if (_get_platform_extension_enum() == EGL_PLATFORM_WAYLAND_KHR) {
+		// Wayland passes the wl_egl_window pointer itself. X11 passes the address of its window ID.
+		glwindow.egl_surface = eglCreateWindowSurface(gldisplay.egl_display, gldisplay.egl_config, reinterpret_cast<EGLNativeWindowType>(p_native_window), nullptr);
+#endif
 	} else {
 		EGLNativeWindowType *native_window_type = (EGLNativeWindowType *)p_native_window;
 		glwindow.egl_surface = eglCreateWindowSurface(gldisplay.egl_display, gldisplay.egl_config, *native_window_type, nullptr);
@@ -471,33 +472,24 @@ Error EGLManager::initialize(void *p_native_display) {
 		ERR_FAIL_V_MSG(ERR_UNAVAILABLE, "Can't load EGL dynamic library.");
 	}
 
-	EGLDisplay tmp_display = EGL_NO_DISPLAY;
-
-	if (GLAD_EGL_EXT_platform_base) {
 #ifdef EGL_EXT_platform_base
-		// eglGetPlatformDisplayEXT wants its attributes as EGLint.
-		Vector<EGLint> attribs;
-		for (const EGLAttrib &attrib : _get_platform_display_attributes()) {
-			attribs.push_back((EGLint)attrib);
-		}
-		tmp_display = eglGetPlatformDisplayEXT(_get_platform_extension_enum(), p_native_display, attribs.ptr());
-#endif // EGL_EXT_platform_base
-	} else {
-		WARN_PRINT("EGL: EGL_EXT_platform_base not found during init, using default platform.");
-		EGLNativeDisplayType *native_display_type = (EGLNativeDisplayType *)p_native_display;
-		tmp_display = eglGetDisplay(*native_display_type);
-	}
+	// EGL_EXT_platform_base is a client extension. Reloading GLAD with an
+	// initialized display replaces its flags with the display extensions.
+	has_platform_base_ext = GLAD_EGL_EXT_platform_base && eglGetPlatformDisplayEXT && eglCreatePlatformWindowSurfaceEXT;
+#endif
 
+	EGLDisplay tmp_display = _get_egl_display(p_native_display);
 	if (tmp_display == EGL_NO_DISPLAY) {
-		eglTerminate(tmp_display);
 		ERR_FAIL_V_MSG(ERR_UNAVAILABLE, "Can't get a valid initial EGL display.");
 	}
 
-	eglInitialize(tmp_display, nullptr, nullptr);
+	if (!eglInitialize(tmp_display, nullptr, nullptr)) {
+		ERR_FAIL_V_MSG(ERR_UNAVAILABLE, vformat("Can't initialize the temporary EGL display. Error code: %d", eglGetError()));
+	}
 
 	int version = gladLoaderLoadEGL(tmp_display);
+	eglTerminate(tmp_display);
 	if (!version) {
-		eglTerminate(tmp_display);
 		ERR_FAIL_V_MSG(ERR_UNAVAILABLE, "Can't load EGL dynamic library.");
 	}
 
@@ -507,8 +499,6 @@ Error EGLManager::initialize(void *p_native_display) {
 	print_verbose(vformat("Loaded EGL %d.%d", major, minor));
 
 	ERR_FAIL_COND_V_MSG(!GLAD_EGL_VERSION_1_4, ERR_UNAVAILABLE, vformat("EGL version is too old! %d.%d < 1.4", major, minor));
-
-	eglTerminate(tmp_display);
 #endif
 
 #ifdef EGL_ANDROID_blob_cache

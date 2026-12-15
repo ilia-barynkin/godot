@@ -74,6 +74,10 @@ private:
 	// On EGL the default swap interval is 1 and thus vsync is on by default.
 	bool use_vsync = true;
 
+#ifndef EGL_STATIC
+	bool has_platform_base_ext = false;
+#endif
+
 	virtual const char *_get_platform_extension_name() const = 0;
 	virtual EGLenum _get_platform_extension_enum() const = 0;
 	virtual EGLenum _get_platform_api_enum() const = 0;
@@ -87,6 +91,7 @@ private:
 	static EGLsizeiANDROID _get_cache(const void *p_key, EGLsizeiANDROID p_key_size, void *p_value, EGLsizeiANDROID p_value_size);
 #endif
 
+	EGLDisplay _get_egl_display(void *p_native_display) const;
 	int _get_gldisplay_id(void *p_display);
 	Error _gldisplay_create_context(GLDisplay &p_gldisplay);
 
